@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Attendio – Login</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    body{margin:0}
+    #wrap{
+      width:100%;min-height:100vh;position:relative;background:#04040e;
+      overflow:hidden;display:flex;align-items:center;justify-content:center;
+      font-family:'DM Sans',sans-serif;
+    }
+    canvas{position:absolute;inset:0;width:100%;height:100%}
+    .card{
+      position:relative;z-index:10;width:480px;padding:54px 52px;
+      background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.13);
+      border-radius:28px;backdrop-filter:blur(20px);
+      box-shadow:0 0 80px rgba(79,255,176,0.07);
+      animation:fadeUp .6s cubic-bezier(.16,1,.3,1) both;
+    }
+    @keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+    .logo{
+      font-family:'Syne',sans-serif;font-size:34px;font-weight:800;letter-spacing:-0.5px;
+      background:linear-gradient(120deg,#4fffb0,#00cfff);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .tagline{font-size:12px;color:#888;margin-top:4px;letter-spacing:.05em;text-transform:uppercase}
+    h3{margin:32px 0 22px;font-size:20px;font-weight:500;color:#f0f0f0}
+    .field{margin-bottom:18px}
+    .field label{
+      display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+      font-weight:700;margin-bottom:8px;
+    }
+    .field.email-field label{
+      background:linear-gradient(90deg,#4fffb0,#00cfff);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .field.pass-field label{
+      background:linear-gradient(90deg,#b97fff,#ff7eb6);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .field input{
+      width:100%;padding:15px 18px;
+      background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);
+      border-radius:12px;color:#f0f0f0;font-size:15px;font-weight:500;font-family:'DM Sans',sans-serif;
+      outline:none;transition:border-color .2s,box-shadow .2s;
+    }
+    .email-field input:focus{border-color:#4fffb0;box-shadow:0 0 0 3px rgba(79,255,176,.12)}
+    .pass-field input:focus{border-color:#b97fff;box-shadow:0 0 0 3px rgba(185,127,255,.12)}
+    .field input::placeholder{color:#444}
+    .btn{
+      width:100%;padding:15px;margin-top:10px;border:none;border-radius:12px;
+      font-family:'Syne',sans-serif;font-weight:700;font-size:14px;letter-spacing:.04em;
+      cursor:pointer;background:linear-gradient(120deg,#4fffb0,#00cfff);color:#04040e;
+      transition:opacity .2s,transform .15s;
+    }
+    .btn:hover{opacity:.88;transform:translateY(-1px)}
+    .btn:active{transform:translateY(0)}
+    .error{margin-top:12px;font-size:12px;color:#ff6b6b;min-height:16px;text-align:center}
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="card">
+    <div class="logo">ATTENDIO</div>
+    <div class="tagline">Smart Attendance Platform</div>
+    <h3>Sign in</h3>
+    <div class="field email-field">
+      <label>Email</label>
+      <input type="email" id="email" placeholder="you@example.com">
+    </div>
+    <div class="field pass-field">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="••••••••">
+    </div>
+    <button class="btn" onclick="login()">Login →</button>
+    <div class="error" id="errMsg"></div>
+  </div>
+</div>
+
+<script>
+function login(){
+  const email=document.getElementById('email').value.trim();
+  const password=document.getElementById('password').value;
+  const err=document.getElementById('errMsg');
+  const emailPat=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const passPat=/^(?=.*[A-Z])(?=.*\d).{6,}$/;
+  if(!email||!password){err.textContent='Please fill in both fields.';return;}
+  if(!emailPat.test(email)){err.textContent='Enter a valid email address.';return;}
+  if(!passPat.test(password)){err.textContent='Password: 6+ chars, 1 uppercase, 1 number.';return;}
+  err.textContent='';
+  window.location.href='dashboard.html';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+const wrap=document.getElementById('wrap');
+let W,H,mx=0,my=0;
+
+function resize(){W=canvas.width=wrap.offsetWidth;H=canvas.height=wrap.offsetHeight;}
+wrap.addEventListener('mousemove',e=>{const r=wrap.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top;});
+
+let stars=[];
+function initStars(){
+  stars=[];
+  for(let i=0;i<320;i++){
+    const layer=Math.floor(Math.random()*3);
+    stars.push({
+      x:Math.random()*W,y:Math.random()*H,
+      r:layer===2?1.4+Math.random()*.8:layer===1?.7+Math.random()*.6:.3+Math.random()*.4,
+      alpha:Math.random()*.7+.3,
+      twinkle:Math.random()*Math.PI*2,
+      twinkleSpeed:.02+Math.random()*.04,
+      layer,
+      color:['#ffffff','#4fffb0','#00cfff','#b97fff'][Math.floor(Math.random()*4)]
+    });
+  }
+}
+
+let shooters=[];
+function spawnShooter(){
+  shooters.push({
+    x:Math.random()*W,y:Math.random()*H*.5,
+    vx:4+Math.random()*5,vy:1.5+Math.random()*2.5,
+    len:80+Math.random()*120,
+    alpha:1,life:1,
+    color:['#ffffff','#4fffb0','#00cfff'][Math.floor(Math.random()*3)]
+  });
+}
+
+let nebulae=[];
+function initNebulae(){
+  nebulae=[];
+  const cols=[['#4fffb0','#00cfff'],['#b97fff','#ff7eb6'],['#00cfff','#b97fff'],['#ffe66d','#ff7eb6'],['#4fffb0','#b97fff']];
+  for(let i=0;i<6;i++){
+    const c=cols[i%cols.length];
+    nebulae.push({
+      x:Math.random()*W,y:Math.random()*H,
+      rx:120+Math.random()*180,ry:80+Math.random()*120,
+      angle:Math.random()*Math.PI,
+      vx:(Math.random()-.5)*.12,vy:(Math.random()-.5)*.1,
+      vAngle:.0003+Math.random()*.0004,
+      c1:c[0],c2:c[1],
+      alpha:.13+Math.random()*.1,
+      pulse:Math.random()*Math.PI*2,
+      pulseSpeed:.005+Math.random()*.008
+    });
+  }
+}
+
+let spiralStars=[];
+function initSpiral(){
+  spiralStars=[];
+  const arms=3,starsPerArm=120;
+  const armColors=['#4fffb055','#00cfff55','#b97fff55'];
+  for(let a=0;a<arms;a++){
+    for(let i=0;i<starsPerArm;i++){
+      const t=i/starsPerArm;
+      const angle=t*Math.PI*4+(a/arms)*Math.PI*2;
+      const radius=t*Math.min(W,H)*.38;
+      const spread=(Math.random()-.5)*18;
+      spiralStars.push({
+        bx:Math.cos(angle)*radius+(Math.random()-.5)*spread,
+        by:Math.sin(angle)*radius+(Math.random()-.5)*spread,
+        r:.5+Math.random()*1.5,
+        alpha:(.3+t*.5)*(Math.random()*.5+.5),
+        color:armColors[a],
+        twinkle:Math.random()*Math.PI*2,
+        speed:.015+Math.random()*.02
+      });
+    }
+  }
+}
+
+let particles=[];
+function initParticles(){
+  particles=[];
+  for(let i=0;i<60;i++){
+    particles.push({
+      x:Math.random()*W,y:Math.random()*H,
+      r:.5+Math.random()*1.2,
+      vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,
+      color:['#4fffb0','#00cfff','#b97fff','#ff7eb6'][Math.floor(Math.random()*4)],
+      alpha:.4+Math.random()*.4,
+      pulse:Math.random()*Math.PI*2
+    });
+  }
+}
+
+let auroras=[];
+function initAuroras(){
+  auroras=[];
+  for(let i=0;i<4;i++){
+    auroras.push({
+      points:Array.from({length:8},(_,j)=>({
+        x:W*j/7,
+        y:H*(.2+i*.18)+(Math.random()-.5)*60,
+        baseY:0
+      })),
+      color:['#4fffb0','#00cfff','#b97fff','#ff7eb6'][i],
+      alpha:.04+Math.random()*.04,
+      phase:Math.random()*Math.PI*2,
+      speed:.008+Math.random()*.006
+    });
+    auroras[i].points.forEach(p=>p.baseY=p.y);
+  }
+}
+
+let galaxyAngle=0,shootTimer=0;
+
+function drawNebulae(){
+  nebulae.forEach(n=>{
+    n.x+=n.vx;n.y+=n.vy;n.angle+=n.vAngle;n.pulse+=n.pulseSpeed;
+    if(n.x<-n.rx)n.x=W+n.rx;if(n.x>W+n.rx)n.x=-n.rx;
+    if(n.y<-n.ry)n.y=H+n.ry;if(n.y>H+n.ry)n.y=-n.ry;
+    const pulse=1+Math.sin(n.pulse)*.08;
+    ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.angle);ctx.scale(pulse,pulse);
+    const g=ctx.createRadialGradient(0,0,0,0,0,n.rx);
+    g.addColorStop(0,n.c1+'55');g.addColorStop(.5,n.c2+'22');g.addColorStop(1,'transparent');
+    ctx.globalAlpha=n.alpha*(1+Math.sin(n.pulse)*.15);
+    ctx.beginPath();ctx.ellipse(0,0,n.rx,n.ry,0,0,Math.PI*2);
+    ctx.fillStyle=g;ctx.fill();ctx.restore();
+  });
+}
+
+function drawSpiral(){
+  const cx=W/2,cy=H/2;
+  const parallaxX=(mx/W-.5)*18;
+  const parallaxY=(my/H-.5)*12;
+  spiralStars.forEach(s=>{
+    s.twinkle+=s.speed;
+    const rx=cx+s.bx*Math.cos(galaxyAngle)-s.by*Math.sin(galaxyAngle)+parallaxX;
+    const ry=cy+s.bx*Math.sin(galaxyAngle)+s.by*Math.cos(galaxyAngle)+parallaxY;
+    if(rx<0||rx>W||ry<0||ry>H)return;
+    const a=s.alpha*(.6+.4*Math.sin(s.twinkle));
+    ctx.beginPath();ctx.arc(rx,ry,s.r,0,Math.PI*2);
+    ctx.fillStyle=s.color.slice(0,7)+Math.round(a*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  });
+  const core=ctx.createRadialGradient(cx+parallaxX,cy+parallaxY,0,cx+parallaxX,cy+parallaxY,60);
+  core.addColorStop(0,'rgba(255,255,220,0.18)');
+  core.addColorStop(.3,'rgba(79,255,176,0.08)');
+  core.addColorStop(1,'transparent');
+  ctx.beginPath();ctx.arc(cx+parallaxX,cy+parallaxY,60,0,Math.PI*2);
+  ctx.fillStyle=core;ctx.fill();
+}
+
+function drawStars(){
+  const px=(mx/W-.5),py=(my/H-.5);
+  stars.forEach(s=>{
+    s.twinkle+=s.twinkleSpeed;
+    const shift=[0,.6,1.4][s.layer];
+    const sx=s.x+px*shift*20,sy=s.y+py*shift*14;
+    const a=s.alpha*(.5+.5*Math.sin(s.twinkle));
+    if(s.r>1){
+      ctx.save();ctx.translate(sx,sy);
+      const flare=ctx.createRadialGradient(0,0,0,0,0,s.r*3);
+      flare.addColorStop(0,s.color+'cc');flare.addColorStop(1,'transparent');
+      ctx.globalAlpha=a*.6;ctx.beginPath();ctx.arc(0,0,s.r*3,0,Math.PI*2);
+      ctx.fillStyle=flare;ctx.fill();
+      ctx.globalAlpha=a*.4;ctx.strokeStyle=s.color;ctx.lineWidth=.5;
+      ctx.beginPath();ctx.moveTo(-s.r*5,0);ctx.lineTo(s.r*5,0);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,-s.r*5);ctx.lineTo(0,s.r*5);ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath();ctx.arc(sx,sy,s.r,0,Math.PI*2);
+    ctx.fillStyle=s.color+Math.round(a*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  });
+}
+
+function drawShooters(){
+  shooters=shooters.filter(s=>s.life>0);
+  shooters.forEach(s=>{
+    s.x+=s.vx;s.y+=s.vy;s.life-=.03;
+    const a=s.life*s.alpha;
+    const ang=Math.atan2(s.vy,s.vx);
+    const g=ctx.createLinearGradient(s.x,s.y,s.x-Math.cos(ang)*s.len,s.y-Math.sin(ang)*s.len);
+    g.addColorStop(0,s.color+Math.round(a*255).toString(16).padStart(2,'0'));
+    g.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.moveTo(s.x,s.y);
+    ctx.lineTo(s.x-Math.cos(ang)*s.len,s.y-Math.sin(ang)*s.len);
+    ctx.strokeStyle=g;ctx.lineWidth=1.5;ctx.stroke();
+    ctx.beginPath();ctx.arc(s.x,s.y,2,0,Math.PI*2);
+    ctx.fillStyle=s.color+Math.round(a*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  });
+}
+
+function drawAuroras(){
+  auroras.forEach(a=>{
+    a.phase+=a.speed;
+    a.points.forEach((p,i)=>{p.y=p.baseY+Math.sin(a.phase+i*.7)*30;});
+    ctx.save();
+    ctx.globalAlpha=a.alpha*(1+Math.sin(a.phase)*.3);
+    ctx.beginPath();
+    ctx.moveTo(a.points[0].x,0);ctx.lineTo(a.points[0].x,a.points[0].y);
+    for(let i=1;i<a.points.length;i++){
+      const cp=a.points[i-1],np=a.points[i];
+      ctx.bezierCurveTo(cp.x+(np.x-cp.x)/2,cp.y,cp.x+(np.x-cp.x)/2,np.y,np.x,np.y);
+    }
+    ctx.lineTo(a.points[a.points.length-1].x,0);ctx.closePath();
+    const grad=ctx.createLinearGradient(0,0,0,H*.5);
+    grad.addColorStop(0,a.color+'00');grad.addColorStop(.4,a.color+'18');grad.addColorStop(1,a.color+'00');
+    ctx.fillStyle=grad;ctx.fill();ctx.restore();
+  });
+}
+
+function drawParticles(){
+  for(let i=0;i<particles.length;i++){
+    const p=particles[i];
+    p.x+=p.vx;p.y+=p.vy;p.pulse+=.025;
+    if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+    for(let j=i+1;j<particles.length;j++){
+      const q=particles[j];
+      const dx=p.x-q.x,dy=p.y-q.y,d=Math.sqrt(dx*dx+dy*dy);
+      if(d<90){
+        ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
+        ctx.strokeStyle=`rgba(79,255,176,${(1-d/90)*.12})`;ctx.lineWidth=.5;ctx.stroke();
+      }
+    }
+    const a=p.alpha*(.55+.45*Math.sin(p.pulse));
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=p.color+Math.round(a*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  galaxyAngle+=.0006;
+  shootTimer+=.016;
+  if(shootTimer>2.2+Math.random()*1.5){shootTimer=0;spawnShooter();}
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.8);
+  bg.addColorStop(0,'#0d0920');bg.addColorStop(.5,'#060614');bg.addColorStop(1,'#04040e');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  drawAuroras();
+  drawNebulae();
+  drawSpiral();
+  drawStars();
+  drawShooters();
+  drawParticles();
+}
+
+function init(){
+  resize();
+  initStars();initNebulae();initSpiral();initParticles();initAuroras();
+  animate();
+}
+init();
+window.addEventListener('resize',()=>{resize();initStars();initNebulae();initSpiral();initParticles();initAuroras();});
+</script>
+</body>
+</html>

@@ -1,0 +1,733 @@
+  <!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Attendio – Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap"
+    rel="stylesheet">
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+
+    :root {
+      --bg: #0b0d1a;
+      --panel: rgba(255,255,255,0.05);
+      --border: rgba(255,255,255,0.09);
+      --accent: #4fffb0;
+      --accent2: #00cfff;
+      --red: #ff5c5c;
+      --purple: #a78bfa;
+      --blue: #60a5fa;
+      --text: #f0f0f0;
+      --muted: #6b7280;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* ── Starfield Canvas ── */
+    #starCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── Nebula blobs (match login page feel) ── */
+    body::before {
+      content: '';
+      position: fixed;
+      width: 600px; height: 600px;
+      top: -150px; left: -150px;
+      background: radial-gradient(circle, rgba(0,207,255,0.07) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      width: 500px; height: 500px;
+      bottom: -100px; right: -100px;
+      background: radial-gradient(circle, rgba(79,255,176,0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      background: rgba(11,13,26,0.80);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 22px;
+      background: linear-gradient(120deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    #clock {
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto;
+      gap: 20px;
+      padding: 24px 32px 32px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.04);
+      border: 1.5px solid rgba(79,255,176,0.45);
+      border-radius: 20px;
+      padding: 24px;
+      backdrop-filter: blur(14px);
+      position: relative;
+      overflow: hidden;
+      box-shadow:
+        0 0 12px rgba(79,255,176,0.2),
+        0 0 32px rgba(0,207,255,0.1),
+        inset 0 0 20px rgba(79,255,176,0.04);
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .panel:hover {
+      border-color: rgba(79,255,176,0.75);
+      box-shadow:
+        0 0 20px rgba(79,255,176,0.38),
+        0 0 55px rgba(0,207,255,0.2),
+        inset 0 0 24px rgba(79,255,176,0.07);
+    }
+
+    .panel::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(79,255,176,0.9), rgba(0,207,255,0.9), transparent);
+      background-size: 200% 100%;
+      animation: border-sweep 3s linear infinite;
+    }
+
+    @keyframes border-sweep {
+      0%   { background-position: -100% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    .panel h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .cam-panel { grid-column: 1; }
+
+    .cam-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: rgba(0,0,0,0.4);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+
+    #videoFeed {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .cam-placeholder {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .cam-placeholder svg { opacity: 0.3; }
+
+    .cam-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+    .btn:hover { opacity: 0.82; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-start {
+      background: linear-gradient(120deg, var(--accent), var(--accent2));
+      color: #0b0d1a;
+    }
+    .btn-stop { background: var(--red); color: #fff; }
+    .btn-mark {
+      background: linear-gradient(120deg, var(--purple), var(--blue));
+      color: #fff;
+      display: none;
+      animation: pulse-mark 1.5s infinite;
+    }
+
+    @keyframes pulse-mark {
+      0%,100% { box-shadow: 0 0 0 0 rgba(167,139,250,0.4); }
+      50%      { box-shadow: 0 0 0 8px rgba(167,139,250,0); }
+    }
+
+    #scanStatus {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    #recognizedBadge {
+      display: none;
+      margin-top: 10px;
+      padding: 8px 14px;
+      background: rgba(167,139,250,0.1);
+      border: 1px solid rgba(167,139,250,0.3);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--purple);
+      font-weight: 500;
+    }
+
+    #viewerNotice {
+      display: none;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .students-panel {
+      grid-column: 2;
+      overflow-y: auto;
+      max-height: 480px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+    th {
+      position: sticky; top: 0;
+      background: rgba(11,13,26,0.95);
+      padding: 8px 10px;
+      text-align: left;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.row-present td { background: rgba(79,255,176,0.04); }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .badge-present { background: rgba(79,255,176,0.15); color: var(--accent); }
+    .badge-absent  { background: rgba(255,92,92,0.12); color: var(--red); }
+
+    .time-pill {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .report-panel { grid-column: span 2; }
+
+    .report-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .report-header h3 { margin-bottom: 0; }
+
+    .stats { display: flex; gap: 20px; }
+
+    .stat {
+      text-align: center;
+      padding: 8px 20px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .stat-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .stat-val.green { color: var(--accent); }
+    .stat-val.red   { color: var(--red); }
+    .stat-lbl {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+  <canvas id="starCanvas"></canvas>
+
+  <header>
+    <div class="logo">ATTENDIO</div>
+    <span id="clock"></span>
+  </header>
+
+  <main>
+    <!-- Camera -->
+    <div class="panel cam-panel">
+      <h3>📸 Live Camera</h3>
+      <div class="cam-wrap">
+        <div class="cam-placeholder" id="camPlaceholder">
+          <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path d="M15 10l4.553-2.276A1 1 0 0121 8.723v6.554a1 1 0 01-1.447.894L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
+          </svg>
+          Camera is off
+        </div>
+        <img id="videoFeed" src="" alt="Live feed">
+      </div>
+      <div class="cam-controls" id="camControls">
+        <button class="btn btn-start" id="camBtn" onclick="toggleCamera()">▶ Start Camera</button>
+        <button class="btn btn-mark" id="markBtn" onclick="markMyAttendance()">✅ Mark Attendance</button>
+      </div>
+      <div id="recognizedBadge">👤 Recognized: <strong id="recognizedName">–</strong></div>
+      <div id="scanStatus">Camera is off — start to begin face recognition.</div>
+      <div id="viewerNotice">👁 View-only mode — camera is controlled from the host device only.</div>
+    </div>
+
+    <!-- Students -->
+    <div class="panel students-panel">
+      <h3>👨‍🎓 Students</h3>
+      <table id="studentTable">
+        <thead>
+          <tr>
+            <th>ID</th><th>Name</th><th>Dept</th><th>Status</th><th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="studentBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Report -->
+    <div class="panel report-panel">
+      <div class="report-header">
+        <div>
+          <h3>📊 Today's Report</h3>
+          <div id="lastUpdated" style="font-size:11px;color:var(--muted);margin-top:4px;">Last updated: –</div>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-val green" id="statPresent">–</div>
+            <div class="stat-lbl">Present</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val red" id="statAbsent">–</div>
+            <div class="stat-lbl">Absent</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val" id="statTotal">–</div>
+            <div class="stat-lbl">Total</div>
+          </div>
+        </div>
+      </div>
+      <table id="reportTable">
+        <thead>
+          <tr>
+            <th>Time</th><th>ID</th><th>Name</th><th>Dept</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="reportBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    /* ── Space Animation ── */
+    (function(){
+      const canvas = document.getElementById('starCanvas');
+      const ctx    = canvas.getContext('2d');
+      const STAR_COLORS  = ['#ffffff','#cce8ff','#4fffb0','#00cfff','#a78bfa','#ffd580','#ff9eb5'];
+      const COMET_COLORS = ['#4fffb0','#00cfff','#a78bfa','#ffffff','#ffd580'];
+      let W, H, stars = [], comets = [], auroras = [], t = 0;
+
+      function resize(){ W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+
+      function mkStar(){
+        return {
+          x: Math.random()*W, y: Math.random()*H,
+          r: Math.random()*1.5+0.2,
+          color: STAR_COLORS[Math.floor(Math.random()*STAR_COLORS.length)],
+          baseAlpha: Math.random()*0.55+0.15,
+          twinkleSpeed: Math.random()*0.03+0.005,
+          twinklePhase: Math.random()*Math.PI*2,
+          /* parallax drift */
+          vx: (Math.random()-0.5)*0.06,
+          vy: (Math.random()-0.5)*0.04,
+        };
+      }
+
+      function mkComet(){
+        const angle = (Math.random()*40 - 20) * Math.PI/180; /* mostly left-to-right, slight angle */
+        const speed = Math.random()*7+5;
+        return {
+          x: -80,
+          y: Math.random()*H*0.75,
+          vx: Math.cos(angle)*speed,
+          vy: Math.sin(angle)*speed + (Math.random()-0.5)*1.5,
+          len: Math.random()*160+80,
+          r: Math.random()*1.4+0.6,
+          alpha: 0,
+          fade: 'in',
+          color: COMET_COLORS[Math.floor(Math.random()*COMET_COLORS.length)],
+          trail: []
+        };
+      }
+
+      function mkAurora(){
+        return {
+          x: Math.random()*W,
+          y: Math.random()*H*0.5,
+          rx: Math.random()*320+180,
+          ry: Math.random()*60+30,
+          hue: Math.random()<0.5 ? '160,255,176' : '120,200,255',
+          alpha: 0,
+          targetAlpha: Math.random()*0.045+0.015,
+          phase: Math.random()*Math.PI*2,
+          speed: Math.random()*0.004+0.001,
+        };
+      }
+
+      function init(){
+        resize();
+        stars  = Array.from({length: Math.floor(W*H/3500)}, mkStar);
+        comets = [];
+        auroras = Array.from({length:4}, mkAurora);
+      }
+
+      /* schedule comets */
+      function spawnComet(){
+        comets.push(mkComet());
+        setTimeout(spawnComet, Math.random()*3500+1500);
+      }
+
+      function draw(){
+        ctx.clearRect(0,0,W,H);
+        t += 0.016;
+
+        /* auroras */
+        auroras.forEach(a => {
+          a.phase += a.speed;
+          const pulse = Math.sin(a.phase)*0.4+0.6;
+          a.alpha += (a.targetAlpha*pulse - a.alpha)*0.02;
+          const grd = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.rx);
+          grd.addColorStop(0, `rgba(${a.hue},${a.alpha})`);
+          grd.addColorStop(1, `rgba(${a.hue},0)`);
+          ctx.save();
+          ctx.scale(1, a.ry/a.rx);
+          ctx.beginPath();
+          ctx.arc(a.x, a.y*(a.rx/a.ry), a.rx, 0, Math.PI*2);
+          ctx.fillStyle = grd;
+          ctx.fill();
+          ctx.restore();
+        });
+
+        /* stars with parallax drift */
+        stars.forEach(s => {
+          s.x += s.vx; s.y += s.vy;
+          if(s.x < -2) s.x = W+2;
+          if(s.x > W+2) s.x = -2;
+          if(s.y < -2) s.y = H+2;
+          if(s.y > H+2) s.y = -2;
+          const a = s.baseAlpha*(0.45+0.55*Math.sin(t*s.twinkleSpeed*60+s.twinklePhase));
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = a;
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        /* comets */
+        comets = comets.filter(c => c.alpha > -0.05);
+        comets.forEach(c => {
+          /* fade logic */
+          if(c.fade==='in'){
+            c.alpha = Math.min(1, c.alpha+0.06);
+            if(c.alpha>=1) c.fade='hold';
+          } else if(c.fade==='hold'){
+            if(c.x > W*0.6) c.fade='out';
+          } else {
+            c.alpha -= 0.025;
+          }
+
+          c.trail.push({x:c.x, y:c.y});
+          if(c.trail.length > 40) c.trail.shift();
+          c.x += c.vx; c.y += c.vy;
+
+          /* draw tail */
+          if(c.trail.length > 1){
+            const grad = ctx.createLinearGradient(
+              c.trail[0].x, c.trail[0].y,
+              c.trail[c.trail.length-1].x, c.trail[c.trail.length-1].y
+            );
+            grad.addColorStop(0, `rgba(255,255,255,0)`);
+            grad.addColorStop(0.4, `rgba(255,255,255,${c.alpha*0.15})`);
+            grad.addColorStop(1, c.color+'ff');
+            ctx.beginPath();
+            ctx.moveTo(c.trail[0].x, c.trail[0].y);
+            for(let i=1;i<c.trail.length;i++) ctx.lineTo(c.trail[i].x, c.trail[i].y);
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = c.r*1.6;
+            ctx.lineCap = 'round';
+            ctx.globalAlpha = c.alpha;
+            ctx.stroke();
+          }
+
+          /* head glow */
+          const glow = ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,c.r*6);
+          glow.addColorStop(0, `rgba(255,255,255,${c.alpha*0.9})`);
+          glow.addColorStop(0.3, c.color+'99');
+          glow.addColorStop(1, c.color+'00');
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r*6, 0, Math.PI*2);
+          ctx.fillStyle = glow;
+          ctx.globalAlpha = c.alpha;
+          ctx.fill();
+
+          /* bright core */
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI*2);
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = c.alpha;
+          ctx.fill();
+
+          ctx.globalAlpha = 1;
+        });
+
+        requestAnimationFrame(draw);
+      }
+
+      window.addEventListener('resize', init);
+      init();
+      draw();
+      setTimeout(spawnComet, 800);
+    })();
+
+    /* ── App ── */
+    const API = `http://${location.hostname}:5000`;
+    const isHost = (location.hostname === "localhost" || location.hostname === "127.0.0.1");
+
+    if (!isHost) {
+      document.getElementById("camControls").style.display = "none";
+      document.getElementById("viewerNotice").style.display = "block";
+      document.getElementById("scanStatus").style.display = "none";
+      const feed = document.getElementById("videoFeed");
+      const ph   = document.getElementById("camPlaceholder");
+      feed.src = `${API}/video_feed`;
+      feed.style.display = "block";
+      ph.style.display   = "none";
+      feed.onerror = () => {
+        feed.style.display = "none";
+        ph.style.display   = "flex";
+        document.getElementById("viewerNotice").textContent = "👁 View-only mode — waiting for host to start camera.";
+      };
+    }
+
+    const ROSTER = [
+      { id:"101", name:"Prabha",     dept:"CSE"   },
+      { id:"102", name:"Nikitha",    dept:"CSE"   },
+      { id:"103", name:"Pragalya",   dept:"IT"    },
+      { id:"104", name:"Nivishna",   dept:"IT"    },
+      { id:"105", name:"Nivashini",  dept:"ECE"   },
+      { id:"106", name:"Rudhra",     dept:"ECE"   },
+      { id:"107", name:"Ridhanesh",  dept:"AIDS"  },
+      { id:"108", name:"Priyadharshini",  dept:"AIDS" },
+      { id:"109", name:"Sanjeev",    dept:"CSE"  },
+      { id:"110", name:"Muthusamy", dept:"AIDS"  },
+      { id:"111", name:"Roshan",     dept:"CIVIL" },
+      { id:"112", name:"Sabarish",   dept:"CSE"   },
+    ];
+
+    setInterval(() => {
+      const n = new Date();
+      document.getElementById("clock").textContent =
+        n.toLocaleDateString("en-IN",{weekday:"short",day:"2-digit",month:"short"})
+        + "  |  " + n.toLocaleTimeString("en-IN");
+    }, 1000);
+
+    let camOn = false;
+
+    async function toggleCamera(){
+      const btn  = document.getElementById("camBtn");
+      const feed = document.getElementById("videoFeed");
+      const ph   = document.getElementById("camPlaceholder");
+      const stat = document.getElementById("scanStatus");
+      if(!camOn){
+        const res = await fetch(`${API}/camera/start`,{method:"POST"}).catch(()=>null);
+        if(!res||!res.ok){stat.textContent="❌ Could not reach backend (is app.py running?)";return;}
+        feed.src=`${API}/video_feed`;feed.style.display="block";ph.style.display="none";
+        btn.textContent="⏹ Stop Camera";btn.className="btn btn-stop";
+        stat.textContent="🟢 Scanning for faces…";camOn=true;
+      } else {
+        await fetch(`${API}/camera/stop`,{method:"POST"}).catch(()=>null);
+        feed.src="";feed.style.display="none";ph.style.display="flex";
+        btn.textContent="▶ Start Camera";btn.className="btn btn-start";
+        stat.textContent="Camera stopped.";camOn=false;
+        document.getElementById("markBtn").style.display="none";
+        document.getElementById("recognizedBadge").style.display="none";
+        recognizedStudent=null;
+      }
+    }
+
+    let recognizedStudent=null;
+
+    async function markMyAttendance(){
+      if(!recognizedStudent){alert("No face recognized yet! Please look at the camera.");return;}
+      const res=await fetch(`${API}/mark_present`,{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({student_id:recognizedStudent.sid,name:recognizedStudent.name})
+      });
+      const data=await res.json();
+      if(data.status==="ok"){
+        document.getElementById("scanStatus").textContent=`✅ ${recognizedStudent.name} marked present!`;
+        document.getElementById("markBtn").style.display="none";
+        document.getElementById("recognizedBadge").style.display="none";
+        recognizedStudent=null;fetchAttendance();
+      }
+    }
+
+    async function pollCurrentFace(){
+      if(!camOn)return;
+      try{
+        const res=await fetch(`${API}/current_face`);
+        const data=await res.json();
+        const markBtn=document.getElementById("markBtn");
+        const badge=document.getElementById("recognizedBadge");
+        const nameEl=document.getElementById("recognizedName");
+        if(data.sid){
+          recognizedStudent=data;
+          markBtn.style.display="inline-block";
+          markBtn.textContent=`✅ Mark ${data.name} Present`;
+          badge.style.display="block";nameEl.textContent=data.name;
+        } else {
+          recognizedStudent=null;markBtn.style.display="none";badge.style.display="none";
+        }
+      }catch(e){}
+    }
+    setInterval(pollCurrentFace,1000);
+
+    async function fetchAttendance(){
+      let presentIds=new Set();let timeMap={};
+      try{
+        const res=await fetch(`${API}/attendance/today`);
+        const data=await res.json();
+        presentIds=new Set(data.present_ids);
+        data.records.forEach(r=>{timeMap[r.student_id]=r.time;});
+      }catch(e){}
+
+      const tbody=document.getElementById("studentBody");
+      tbody.innerHTML="";
+      ROSTER.forEach(s=>{
+        const present=presentIds.has(s.id);
+        const tr=document.createElement("tr");
+        if(present)tr.className="row-present";
+        tr.innerHTML=`
+          <td>${s.id}</td><td>${s.name}</td><td>${s.dept}</td>
+          <td><span class="badge ${present?'badge-present':'badge-absent'}">${present?'Present':'Absent'}</span></td>
+          <td><span class="time-pill">${present?timeMap[s.id]||"–":"–"}</span></td>`;
+        tbody.appendChild(tr);
+      });
+
+      const p=presentIds.size;const a=ROSTER.length-p;
+      document.getElementById("statPresent").textContent=p;
+      document.getElementById("statAbsent").textContent=a;
+      document.getElementById("statTotal").textContent=ROSTER.length;
+      const now=new Date();
+      document.getElementById("lastUpdated").textContent=
+        "Last updated: "+now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+      const rbody=document.getElementById("reportBody");
+      rbody.innerHTML="";
+      ROSTER.forEach(s=>{
+        const present=presentIds.has(s.id);
+        const tr=document.createElement("tr");
+        tr.innerHTML=`
+          <td class="time-pill">${present?timeMap[s.id]||"–":"–"}</td>
+          <td>${s.id}</td><td>${s.name}</td><td>${s.dept}</td>
+          <td><span class="badge ${present?'badge-present':'badge-absent'}">${present?'Present':'Absent'}</span></td>`;
+        rbody.appendChild(tr);
+      });
+    }
+
+    fetchAttendance();
+    setInterval(fetchAttendance,4000);
+
+    function scheduleResetAtMidnight(){
+      const now=new Date();const midnight=new Date();
+      midnight.setHours(24,0,0,0);
+      setTimeout(()=>{location.reload();},midnight-now);
+    }
+    scheduleResetAtMidnight();
+  </script>
+</body>
+</html>
